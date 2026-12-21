@@ -1,0 +1,41 @@
+﻿# voxfigura-local
+
+用 **VoxFigura**（<https://github.com/Nephelium/VoxFigura>，GPL-3.0-or-later）的语音合成内核，把 IPA 串合成 wav 的本地小服务。
+配合 NewIPATTS 的推導器（老國音 / 古汉语拟音 / 方言方案）使用：推導器出 IPA + 調值，这里出声音。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| `ipa_say.py` | 核心：IPA → `text2ipa` 时间线 → `IPA2Tract-Lite` → `Tract2Vox` 24 kHz 声码器 |
+| `server.py` | 本地 HTTP 服务（`127.0.0.1:8766`）：`GET /health`、`POST /synth`、`POST /synth_batch` |
+| `web/index.html` | 测试页面 |
+| `启动.bat` | Windows 双击：起服务 + 开页面 |
+| `scripts/export-voxfigura-lexicon.mjs` | 把推導器字→IPA 导成 VoxFigura BYOD 用的 TSV（带五度调号） |
+
+## 已做的处理
+
+- 复韵母：「主元音 + 短滑音（ɪ/ʊ/ʏ/ɤ，30% 时长）」，靠 IPA2Tract 的协同发音过渡
+- 塞擦音：`closure + release + 60ms 摩擦段`
+- 入声塞尾 `p/t/k` 自动加 `̚`（不成阻）；韵尾 `j/w/y/ɯ` 转 `ɪ/ʊ/ʏ/ɤ`
+- 介音 `i/u/y/ɯ` 转近音 `j/w/ɥ/ɰ`；`ɿ→ɹ̩`、`ʅ→ɻ̍`
+- 零声母：元音开头自动前加喉塞 `ʔ`
+- 声调：五度调值（42/55/34/4 或 平上去入）→ F0 曲线
+- 时长 / 语速：`Text2Prosody-Lite` 的 `ipa_syllables` 接口（模型只认普通话四调，所以 F0 仍用我们的调值曲线）
+
+## 依赖
+
+1. **VoxFigura 仓库**（含 `engine/` 与模型）放在本目录同级 `../voxfigura`，或设环境变量 `VOXFIGURA_ROOT`
+2. 模型需要就位：`engine/model_bundle/models/<Slot>/<lowercase>.onnx`（从 VoxFigura 的 `assets/web-synthesis/` 改名拷入）与 `engine/model_bundle/speakers/*.spk.json`（VoxFigura 发布版里提取）
+3. Python 包：`numpy`、`onnxruntime`、`soundfile`、`scipy`
+
+## 启动
+
+```
+python server.py            # http://127.0.0.1:8766/
+curl -X POST http://127.0.0.1:8766/synth -H "Content-Type: application/json" -d '{"ipa":"t ʂ ʅ42 a55"}'
+```
+
+## 许可
+
+**GPL-3.0-or-later**（见 `LICENSE`）。依赖的 VoxFigura 同为 GPL-3.0-or-later；本项目的模型/引擎来自 VoxFigura。

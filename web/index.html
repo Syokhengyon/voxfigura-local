@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音系合成 · VoxFigura 内核（本地）</title>
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c232c; --fg:#e6edf3; --dim:#8b949e;
+    --line:#2a323d; --accent:#7aa2f7; --accent2:#9ece6a; --warn:#e0af68;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "Segoe UI",system-ui,"Microsoft YaHei",sans-serif}
+  header{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:12px}
+  header h1{font-size:16px;margin:0;font-weight:600}
+  header .sub{color:var(--dim);font-size:12px}
+  main{max-width:980px;margin:0 auto;padding:18px 20px;display:grid;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+  label{display:block;color:var(--dim);font-size:12px;margin-bottom:6px}
+  textarea{width:100%;min-height:84px;resize:vertical;background:var(--panel2);color:var(--fg);
+    border:1px solid var(--line);border-radius:8px;padding:10px;font:15px/1.7 "Segoe UI","Microsoft YaHei",sans-serif}
+  textarea:focus{outline:none;border-color:var(--accent)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  button{background:var(--accent);color:#0b1020;border:0;border-radius:8px;padding:8px 16px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.08)}
+  button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+  input[type=number],select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:13px;color:var(--fg)}
+  .chip:hover{border-color:var(--accent)}
+  audio{width:100%;margin-top:10px}
+  .log{font:12px/1.6 ui-monospace,Consolas,monospace;color:var(--dim);white-space:pre-wrap;max-height:160px;overflow:auto}
+  .ok{color:var(--accent2)} .err{color:#f7768e}
+  .hint{color:var(--dim);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>音系合成 · 本地版</h1>
+  <span class="sub">内核：VoxFigura（IPA2Tract-Lite + Tract2Vox-Lite）· 接口 http://127.0.0.1:8766</span>
+</header>
+<main>
+  <div class="card">
+    <label>IPA 串（符号之间用空格隔开；符号后紧跟调值：<b>42</b> 或调类字 <b>平/上/去/入</b>，如 <code>t ʂ ʅ42 a55</code>）</label>
+    <textarea id="ipa" spellcheck="false">t ʂ ʅ42 a55</textarea>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button id="go">合成 ▶</button>
+      <button class="ghost" id="clear">清空</button>
+      <label style="margin:0">音長 <input type="number" id="dur" value="0.16" step="0.02" min="0.05" max="1" style="width:76px"> 秒/音</label>
+      <label style="margin:0">F0 <input type="number" id="f0" value="120" step="5" min="60" max="300" style="width:76px"> Hz</label>
+      <label style="margin:0">音色
+        <select id="voice">
+          <option value="default-male">男聲</option>
+          <option value="default-female">女聲</option>
+          <option value="jingjing-lecture">jingjing</option>
+        </select>
+      </label>
+    </div>
+    <audio id="audio" controls></audio>
+    <div class="log" id="log"></div>
+    <div class="hint">提示：平調可改 F0 數值；本版未接聲調曲線（F0 固定）。合成結果約 0.5～3 秒，請等狀態提示。</div>
+  </div>
+</main>
+<script>
+const examples = [
+  ['普通話「是」', 'ʂ ʅ'],
+  ['普通話「他」', 'tʰ a'],
+  ['北宋「中國」', 't ɹ i u ŋ42'],
+  ['塞音連線', 't ʂ ʅ a'],
+  ['元音圖', 'i y ɯ u e o ɛ ɔ a ɑ'],
+  ['調類示範', 'a 平  a 上  a 去  a 入'],
+  ['四聲對比', 'ma55 ma21 ma34 ma4'],
+];
+const chips = document.getElementById('chips');
+examples.forEach(([t, v]) => {
+  const el = document.createElement('span');
+  el.className = 'chip'; el.textContent = t; el.title = v;
+  el.onclick = () => { document.getElementById('ipa').value = v; };
+  chips.appendChild(el);
+});
+const logEl = document.getElementById('log');
+function log(s, cls) { logEl.innerHTML = `<span class="${cls||''}">${s}</span>\n` + logEl.innerHTML; }
+async function go() {
+  const ipa = document.getElementById('ipa').value.trim();
+  if (!ipa) return log('IPA 串是空的', 'err');
+  const btn = document.getElementById('go');
+  btn.disabled = true; log('合成中…');
+  const t0 = performance.now();
+  try {
+    const res = await fetch('/synth', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ ipa, dur: +document.getElementById('dur').value,
+        f0: +document.getElementById('f0').value, voice: document.getElementById('voice').value })
+    });
+    if (!res.ok) {
+      let msg = res.status + '';
+      try { msg = (await res.json()).error || msg; } catch(e) {}
+      log('失败：' + msg, 'err');
+    } else {
+      const blob = await res.blob();
+      document.getElementById('audio').src = URL.createObjectURL(blob);
+      const n = res.headers.get('X-Symbols');
+      log(`OK  符号 ${n} 个  ${((performance.now()-t0)/1000).toFixed(2)} 秒  ${(blob.size/1024).toFixed(1)} KB`, 'ok');
+      document.getElementById('audio').play().catch(()=>{});
+    }
+  } catch (e) { log('失败：' + e.message, 'err'); }
+  btn.disabled = false;
+}
+document.getElementById('go').onclick = go;
+document.getElementById('clear').onclick = () => { document.getElementById('ipa').value=''; };
+document.getElementById('ipa').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); }
+});
+</script>
+</body>
+</html>
