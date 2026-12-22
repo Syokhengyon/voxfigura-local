@@ -1,9 +1,12 @@
 @echo off
-chcp 65001 >nul
+setlocal
 cd /d "%~dp0"
-rem 1. 合成服务（VoxFigura 内核，127.0.0.1:8766）
-start "voxfigura-synth" /min "D:\Program Files\Anaconda\python.exe" "%~dp0server.py"
-rem 2. 原项目页服务（127.0.0.1:8981，derive.html）
-start "ipatts-web" /min /d "D:\兴趣爱好\NewIPATTS\NewIPATTS-main" cmd /c "node tools\serve.mjs"
-timeout /t 3 >nul
+set "PY=D:\Program Files\Anaconda\python.exe"
+if not exist "%PY%" set "PY=python"
+netstat -ano | findstr /R /C:":8766 .*LISTENING" >nul 2>nul
+if errorlevel 1 start "" /min "%PY%" "%~dp0server.py"
+netstat -ano | findstr /R /C:":8981 .*LISTENING" >nul 2>nul
+if errorlevel 1 start "" /min /d "%~dp0..\NewIPATTS-main" cmd /c "node tools\serve.mjs"
+powershell -NoProfile -Command "for ($i=0; $i -lt 40; $i++) { try { Invoke-WebRequest -Uri 'http://127.0.0.1:8981/' -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 500 } }"
 start "" "http://127.0.0.1:8981/"
+endlocal
