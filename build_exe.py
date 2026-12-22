@@ -70,6 +70,13 @@ def stage():
 
 
 def build():
+    # PyInstaller --noconfirm 会整个重建 dist/voxfigura-local，把用户改过的 data/ 先存起来，建完再放回去
+    data_dir = ROOT / "dist" / "voxfigura-local" / "data"
+    saved = ROOT / "_saved_data"
+    if data_dir.is_dir():
+        if saved.exists():
+            shutil.rmtree(saved)
+        shutil.copytree(data_dir, saved)
     eng = str(VOX / "engine")
     kf = str(VOX / "engine" / "model_bundle" / "packages" / "kf_ipa_synth")
     cmd = [
@@ -102,6 +109,12 @@ def build():
     rc = subprocess.call(cmd, cwd=str(ROOT))
     if rc != 0:
         raise SystemExit(f"PyInstaller 失败，exit={rc}")
+    if saved.is_dir():
+        if data_dir.exists():
+            shutil.rmtree(data_dir)
+        shutil.copytree(saved, data_dir)
+        shutil.rmtree(saved)
+        print("restored user data:", data_dir)
     exe = ROOT / "dist" / "voxfigura-local" / "voxfigura-local.exe"
     print("done:", exe)
     if exe.exists():
