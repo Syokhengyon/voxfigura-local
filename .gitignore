@@ -3,3 +3,8 @@
 *.bak*
 *.bak-*/
 test_ipa.wav
+
+_bundle/
+build/
+dist/
+

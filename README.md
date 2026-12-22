@@ -45,3 +45,17 @@ curl -X POST http://127.0.0.1:8766/synth -H "Content-Type: application/json" -d 
 `schemes/derivers/` 與 `schemes/texts/` 是 `../NewIPATTS-main` 對應目錄的**留檔快照**（2026-12-22 修音後）。
 **以 `NewIPATTS-main` 為準**——界面（derive.html）讀寫的都是 `NewIPATTS-main/derivers/`，
 改完後跑 `python scripts/sync_schemes.py` 即可刷新這份快照。
+
+## 打包成 exe（Windows 免安装）
+
+```
+python build_exe.py
+```
+
+需要：本机 PyInstaller、同级 `../NewIPATTS-main`（界面与推導器）、同级 `../voxfigura`（引擎+模型）。
+产物在 `dist/voxfigura-local/voxfigura-local.exe`（整个 `dist/voxfigura-local` 目录一起拷走即可，约 390 MB）：
+双击 exe → 启动 http://127.0.0.1:8766/ 并自动开浏览器。
+
+- `server.py` 同时负责界面静态文件、`/api/texts`、`/api/derivers`、`/api/save`、`/synth`、`/synth_batch`，**不需要 Node**
+- 首次运行会在 exe 旁边生成 `data/derivers`、`data/texts`（可写，用来改推導方案与文本）
+- 打包时排除 torch/numba/IPython 等用不到的依赖（体积从 1.07 GB 降到 386 MB）

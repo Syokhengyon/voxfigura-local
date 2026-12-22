@@ -1,0 +1,95 @@
+"""
+build_exe.py —— 用 PyInstaller 把 voxfigura-local 打成 Windows 免安装 exe 目录
+
+用法：  <python> build_exe.py
+产物：  dist/voxfigura-local/voxfigura-local.exe  （双击即可，会自动开浏览器）
+需要：  PyInstaller；同级有 ../NewIPATTS-main（界面与推導器）与 ../voxfigura（引擎+模型）
+
+打包内容：
+  ui/          界面静态文件：web、src、reference、engine(espeakng 占位)、vendor(tshet-uinh)、derivers、texts 种子
+  voxfigura/   VoxFigura engine（去掉 reference_library / tests / __pycache__）
+"""
+from __future__ import annotations
+import os, shutil, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+WS = ROOT.parent
+IPATTS = WS / "NewIPATTS-main"
+VOX = Path(os.environ.get("VOXFIGURA_ROOT") or (WS / "voxfigura"))
+BUNDLE = ROOT / "_bundle"
+UI = BUNDLE / "ui"
+VENDOR = UI / "vendor"
+
+
+def _copy(src: Path, dst: Path, ignore=None):
+    if not src.is_dir():
+        raise SystemExit(f"找不到目录：{src}")
+    if dst.exists():
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=ignore)
+
+
+def _ignore_engine(dir_, names):
+    return [n for n in names if n in ("reference_library", "tests", "__pycache__") or n.endswith(".pyc")]
+
+
+def stage():
+    if BUNDLE.exists():
+        shutil.rmtree(BUNDLE)
+    UI.mkdir(parents=True)
+
+    for sub in ("web", "src", "reference", "engine"):
+        _copy(IPATTS / sub, UI / sub)
+    VENDOR.mkdir()
+    shutil.copy2(IPATTS / "node_modules" / "tshet-uinh" / "index.js", VENDOR / "tshet-uinh.js")
+    shutil.copy2(IPATTS / "node_modules" / "tshet-uinh-deriver-tools" / "dist" / "index.js", VENDOR / "deriver-tools.js")
+
+    (UI / "derivers").mkdir()
+    for f in sorted((IPATTS / "derivers").glob("*.txt")):
+        shutil.copy2(f, UI / "derivers" / f.name)
+    (UI / "texts").mkdir()
+    for f in sorted((IPATTS / "texts").glob("*.txt")):
+        shutil.copy2(f, UI / "texts" / f.name)
+
+    _copy(VOX / "engine", BUNDLE / "voxfigura" / "engine", ignore=_ignore_engine)
+    print("staged:", BUNDLE)
+
+
+def build():
+    eng = str(VOX / "engine")
+    kf = str(VOX / "engine" / "model_bundle" / "packages" / "kf_ipa_synth")
+    cmd = [
+        sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
+        "--onedir", "--name", "voxfigura-local",
+        "--distpath", str(ROOT / "dist"),
+        "--workpath", str(ROOT / "build"),
+        "--specpath", str(ROOT / "build"),
+        "--paths", eng, "--paths", kf,
+        "--add-data", f"{UI};ui",
+        "--add-data", f"{BUNDLE / 'voxfigura'};voxfigura",
+        "--hidden-import", "ipa_say",
+        # 用不到的重量级依赖（torch 等是本项目明确不用的，PyInstaller 顺着可选 import 拉进来了）
+        "--exclude-module", "torch", "--exclude-module", "torchaudio",
+        "--exclude-module", "numba", "--exclude-module", "llvmlite",
+        "--exclude-module", "IPython", "--exclude-module", "jedi",
+        "--exclude-module", "sphinx", "--exclude-module", "babel",
+        "--exclude-module", "docutils", "--exclude-module", "black",
+        "--exclude-module", "yapf", "--exclude-module", "blib2to3",
+        "--exclude-module", "PyQt5", "--exclude-module", "matplotlib",
+        "--exclude-module", "pandas", "--exclude-module", "pytest",
+        str(ROOT / "server.py"),
+    ]
+    print("run:", " ".join(cmd[:12]), "...")
+    rc = subprocess.call(cmd, cwd=str(ROOT))
+    if rc != 0:
+        raise SystemExit(f"PyInstaller 失败，exit={rc}")
+    exe = ROOT / "dist" / "voxfigura-local" / "voxfigura-local.exe"
+    print("done:", exe)
+    if exe.exists():
+        print("size MB:", round(sum(f.stat().st_size for f in (ROOT / "dist" / "voxfigura-local").rglob("*") if f.is_file()) / 1e6, 1))
+
+
+if __name__ == "__main__":
+    stage()
+    build()

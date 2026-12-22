@@ -25,6 +25,13 @@ FROZEN = bool(getattr(sys, "frozen", False))
 if FROZEN:
     STATIC_ROOT = Path(getattr(sys, "_MEIPASS", HERE)) / "ui"
     DATA_ROOT = Path(sys.executable).resolve().parent / "data"
+    # 首次运行：把打包在 ui/ 里的 derivers、texts 拷到 exe 旁边的 data/（可写）
+    for _kind in ("derivers", "texts"):
+        _src, _dst = STATIC_ROOT / _kind, DATA_ROOT / _kind
+        if _src.is_dir() and not _dst.exists():
+            import shutil
+            _dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(_src, _dst)
 else:
     STATIC_ROOT = HERE.parent / "NewIPATTS-main"
     DATA_ROOT = STATIC_ROOT
