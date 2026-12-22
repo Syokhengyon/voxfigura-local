@@ -20,6 +20,8 @@ from pathlib import Path
 import numpy as np
 
 import os
+if getattr(sys, "frozen", False) and not os.environ.get("VOXFIGURA_ROOT"):
+    os.environ["VOXFIGURA_ROOT"] = str(Path(getattr(sys, "_MEIPASS", ".")) / "voxfigura")
 ROOT = Path(os.environ.get("VOXFIGURA_ROOT") or (Path(__file__).resolve().parent.parent / "voxfigura"))
 ENG = ROOT / "engine"
 KF = ENG / "model_bundle" / "packages" / "kf_ipa_synth"
