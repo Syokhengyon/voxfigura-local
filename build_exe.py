@@ -45,11 +45,15 @@ def stage():
     shutil.copy2(IPATTS / "node_modules" / "tshet-uinh" / "index.js", VENDOR / "tshet-uinh.js")
     shutil.copy2(IPATTS / "node_modules" / "tshet-uinh-deriver-tools" / "dist" / "index.js", VENDOR / "deriver-tools.js")
 
+    # 种子优先用 exe 旁边 data/ 里用户当前那份（删过/改过的不被 NewIPATTS-main 旧副本带回）
+    live = ROOT / "dist" / "voxfigura-local" / "data"
+    seed_d = live / "derivers" if (live / "derivers").is_dir() else IPATTS / "derivers"
+    seed_t = live / "texts" if (live / "texts").is_dir() else IPATTS / "texts"
     (UI / "derivers").mkdir()
-    for f in sorted((IPATTS / "derivers").glob("*.txt")):
+    for f in sorted(seed_d.glob("*.txt")):
         shutil.copy2(f, UI / "derivers" / f.name)
     (UI / "texts").mkdir()
-    for f in sorted((IPATTS / "texts").glob("*.txt")):
+    for f in sorted(seed_t.glob("*.txt")):
         shutil.copy2(f, UI / "texts" / f.name)
 
     _copy(VOX / "engine", BUNDLE / "voxfigura" / "engine", ignore=_ignore_engine)
