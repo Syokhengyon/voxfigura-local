@@ -175,6 +175,7 @@ def _item_spans(tokens, dur, f0):
                           "phase": "normal", "voiced": is_voiced(FRIC[ipa]), "pose_source": "model"})
             cur += nfx
     # 库里没有的复韵母（eu 之类）已拆成「元音 + ɪ/ʊ」：把滑音段压到 30%，听感上就是滑过去
+    glide_ids = set()
     for idx, s in enumerate(spans):
         if s["phase"] == "normal" and s["ipa"] in ("ɪ", "ʊ", "ʏ", "ɤ") and idx > 0:
             prev = spans[idx - 1]
@@ -183,6 +184,7 @@ def _item_spans(tokens, dur, f0):
                 new_n = max(2, int(round(n * 0.30)))
                 s["end_frame"] = s["start_frame"] + new_n
                 cur -= (n - new_n)
+                glide_ids.add(id(s))
     # 统一每个音节的长度（原来：塞音+元音 ~250ms，复韵母两段 290ms → 长短差太大）
     target = max(20, int(round(float(dur) * 1.9 * HZ)))
     body = sum(s["end_frame"] - s["start_frame"] for s in spans if s["phase"] != "silence")
@@ -193,14 +195,18 @@ def _item_spans(tokens, dur, f0):
         cur = 0
         for s in spans:
             n = s["end_frame"] - s["start_frame"]
-            nn = n if s["phase"] == "silence" else max(2, int(round(n * k)))
+            if s["phase"] == "silence":
+                nn = n
+            else:
+                mult = 1.5 if (s["ipa"] == "ɪ" and id(s) not in glide_ids) else 1.0  # 单独 ɪ 拉长，免得听成 ɨ
+                nn = max(2, int(round(n * k * mult)))
             s["start_frame"], s["end_frame"] = cur, cur + nn
             cur += nn
     f0s = [float(f0)] * cur
     # 声调：不算「哪个符号带调」，而是把整条曲线按顺序铺满这个音节的 normal 段
     # （不再依赖符号名匹配——复韵母合并/塞音相位后也不会漏）
     if tone:
-        ranges = [(s["start_frame"], s["end_frame"]) for s in spans if s["phase"] == "normal"]
+        ranges = [(s["start_frame"], s["end_frame"]) for s in spans if s["phase"] == "normal" and s.get("voiced", True)]
         total = sum(b - a for a, b in ranges)
         if total > 0:
             fr = tone_curve(tone, total)
@@ -326,12 +332,14 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
                       "phase": "silence", "voiced": False, "pose_source": "model"})
         cur += nfg
     # 短滑音：元音后的 ɪ/ʊ/ʏ/ɤ 压到 30%，重排帧号
+    glide_ids = set()
     for idx, s in enumerate(spans):
         if s["phase"] == "normal" and s["ipa"] in ("ɪ", "ʊ", "ʏ", "ɤ") and idx > 0:
             prev = spans[idx - 1]
             if prev["phase"] == "normal" and prev["ipa"] and prev["ipa"][-1] in VOWELS:
                 n = s["end_frame"] - s["start_frame"]
                 s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.30)))
+                glide_ids.add(id(s))
     cur2 = 0
     for s in spans:
         n = max(1, s["end_frame"] - s["start_frame"])
@@ -340,6 +348,7 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
     cur = cur2
     # 韵律：Text2Prosody-Lite —— 只取 keyframes 的时长（F0 仍用我们的调值曲线）
     prosody_ok = False
+    trend_by_j, global_scale = {}, 1.0
     if _PB is not None and item_order:
         try:
             syls = [{"text": "".join(item_syms[i]), "phones": item_syms[i],
@@ -376,6 +385,20 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
                     sp["start_frame"], sp["end_frame"] = cur2, cur2 + n
                     cur2 += n
                 cur = cur2
+            # 句调趋势：模型给的是普通话四调的 F0 —— 只借它的「相对音高」和「整体音高」
+            syl_f0 = {}
+            for kf in kfs2:
+                sid = kf.get("syl_id") or ""
+                hz = kf.get("f0_hz")
+                if sid and hz:
+                    syl_f0.setdefault(sid, []).append(float(hz))
+            syl_means = {sid: sum(v) / len(v) for sid, v in syl_f0.items() if v}
+            if syl_means:
+                med = float(np.median(list(syl_means.values())))
+                for j in range(len(item_order)):
+                    m = syl_means.get(f"ipa_{j+1:02d}", med)
+                    trend_by_j[j] = float(min(1.25, max(0.75, m / med)))
+                global_scale = med / float(f0)
             prosody_ok = True
         except Exception:
             prosody_ok = False
@@ -383,7 +406,7 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
     f0s = [float(f0)] * cur
     by_item = {}
     for sp in spans:
-        if sp.get("_item") is not None and sp["phase"] == "normal":
+        if sp.get("_item") is not None and sp["phase"] == "normal" and sp.get("voiced", True):
             by_item.setdefault(sp["_item"], []).append((sp["start_frame"], sp["end_frame"]))
     for item_idx, ranges in by_item.items():
         tone = None
@@ -400,6 +423,18 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
         for a, b in ranges:
             for i in range(a, b):
                 f0s[i] = vals[p2]; p2 += 1
+    if prosody_ok:
+        # 整体音高对齐模型（全局系数）；相对音高按音节乘到我们的调值曲线上（保调形）
+        if global_scale != 1.0:
+            f0s = [v * global_scale for v in f0s]
+        for j, idx in enumerate(item_order):
+            k = trend_by_j.get(j, 1.0) ** 0.5
+            if k == 1.0:
+                continue
+            for sp in spans:
+                if sp.get("_item") == idx and sp["phase"] != "silence":
+                    for i in range(sp["start_frame"], sp["end_frame"]):
+                        f0s[i] *= k
     for s in spans:
         s.pop("_item", None); s.pop("_tone", None)
     wav = _render(spans, f0s, cur, spk_name)
