@@ -9,6 +9,29 @@ using Microsoft.Web.WebView2.WinForms;
 
 class Program
 {
+    static string PickUdf()
+    {
+        string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
+        string[] cands = new[] {
+            Path.Combine(exeDir, "WebView2Data"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxFiguraLocal", "WebView2"),
+            Path.Combine(Path.GetTempPath(), "VoxFiguraLocal", "WebView2"),
+        };
+        foreach (var c in cands)
+        {
+            try
+            {
+                Directory.CreateDirectory(c);
+                string probe = Path.Combine(c, ".write-test");
+                File.WriteAllText(probe, "ok");
+                File.Delete(probe);
+                return c;
+            }
+            catch { }
+        }
+        return cands[0];
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -29,10 +52,7 @@ class Program
         var web = new WebView2 { Dock = DockStyle.Fill };
         form.Controls.Add(web);
 
-        string udf = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VoxFiguraLocal", "WebView2");
-        try { Directory.CreateDirectory(udf); } catch { udf = Path.Combine(Path.GetTempPath(), "VoxFiguraLocal", "WebView2"); }
+        string udf = PickUdf();
 
         form.Load += async (s, e) =>
         {
