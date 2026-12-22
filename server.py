@@ -117,6 +117,15 @@ def synth(ipa: str, dur=0.16, f0=120.0, voice="default-male"):
 
 def _resolve_static(path: str):
     """URL path → 磁盘文件（限定在 STATIC_ROOT 内）。"""
+    # 用户可改的 derivers / texts：打包版读 exe 旁边的 data/（不是 _MEIPASS 的种子）
+    if path.startswith("/derivers/") or path.startswith("/texts/"):
+        base = DATA_ROOT.resolve()
+        fp = (base / path.lstrip("/")).resolve()
+        try:
+            fp.relative_to(base)
+        except ValueError:
+            return None
+        return fp if fp.is_file() else None
     # 源碼模式下 vendor 直接映射到 node_modules
     if not FROZEN:
         if path == "/vendor/tshet-uinh.js":
