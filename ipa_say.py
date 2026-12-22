@@ -77,13 +77,28 @@ def is_voiced(ipa: str) -> bool:
     return True
 
 
+CHAO_DIGITS = {"˥": 5, "˦": 4, "˧": 3, "˨": 2, "˩": 1}
+SUP_DIGITS = {"⁰": 0, "¹": 1, "²": 2, "³": 3, "⁴": 4, "⁵": 5}
+
+
 def parse_tone(tone):
+    """调值 → 五度数字列表。支持：数字（42）、调类字（平上去入）、五度调号（˦˥ / ˦）。"""
     if not tone:
         return []
     t = tone.strip()
     if t and all(c in CLASS_TONE for c in t):
         return [int(c) for c in CLASS_TONE[t[0]]]
-    return [int(c) for c in t if c in "12345"]
+    out = []
+    for c in t:
+        if c in "12345":
+            out.append(int(c))
+        elif c in CHAO_DIGITS:
+            out.append(CHAO_DIGITS[c])
+        elif c in SUP_DIGITS:
+            out.append(SUP_DIGITS[c])
+        elif c in CLASS_TONE:
+            out.extend(int(x) for x in CLASS_TONE[c])
+    return out
 
 
 def tone_curve(tone, nf):
