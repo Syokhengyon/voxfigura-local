@@ -10,6 +10,13 @@
  * @author unt
  */
 
+/* 2026-12-22 選項取捨（已固定下來的選項從介面移除）：
+ *   固定：見組非三等寫小舌音=開、通江宕攝音節尾寫小舌音=關、後低元音寫a=關、
+ *         介音與元音同部位時省略=開、支韻=ie、微韻合口=uj、幫組拼ə時添加w介音=關
+ *   可調：RTR、字母有降部時的RTR、ATR、三C介音（ɰ / ɣ）、
+ *         聲調記號（上ʔ去h / 五度符號 / 數字）、音韻地位正則化
+ */
+
 /** @type { 音韻地位['屬於'] } */
 const is = (...x) => 音韻地位.屬於(...x);
 /** @type { 音韻地位['判斷'] } */
@@ -35,10 +42,8 @@ if (!音韻地位) {
       reset: currRTR !== prevRTR,
       text: isZH ? '寫出 RTR（舌根偏後）符號' : 'Use RTR Diacritic',
       description: isZH ?
-        `聲母下加├
-         * 見組（以及曉匣母）非三等寫小舌音時，則不額外添加 RTR 符號` :
-        `Add the retracted tongue root (RTR) diacritic [├] to the initial
-         * When transcribing Type-A dorsal initials (見 Jiàn group, 曉 Xiǎo, and 匣 Xiá) as uvulars, the RTR diacritic is unnecessary and will not be added`,
+        '聲母下加\u0319\n* 見組（以及曉匣母）非三等寫小舌音時，則不額外添加 RTR 符號' :
+        'Add the retracted tongue root (RTR) diacritic to the initial\n* When transcribing Type-A dorsal initials as uvulars, the RTR diacritic is unnecessary and will not be added',
     }],
     ['字母有降部時的RTR', 1, {
       hidden: !currRTR,
@@ -54,82 +59,29 @@ if (!音韻地位) {
       reset: currATR !== prevATR,
       text: isZH ? '寫出額外的 ATR（舌根偏前）介音' : 'Use Extra ATR Medials',
       description: isZH ?
-        `鈍音聲母三等 C 類寫 ɰ/ɣ̞/ɣ 介音
-         莊組三等寫 ɹ 介音
-         其他銳音聲母三等寫 j 介音
-         * RTR 符號和 ATR 介音至少要寫出一方` :
-        `Add advanced tongue root (ATR) medials to Division-III syllables:
-         - After non-coronal (grave) initials, Subdivision C: [ɰ/ɣ̞/ɣ]
-         - After retroflex sibilant initials (莊 Zhuāng group): [ɹ]
-         - After other coronal (acute) initials: [j]
-         * At least one of RTR and ATR must be marked`,
+        '鈍音聲母三等 C 類寫 ɰ/ɣ 介音\n莊組三等寫 ɹ 介音\n其他銳音聲母三等寫 j 介音\n* RTR 符號和 ATR 介音至少要寫出一方' :
+        'Add advanced tongue root (ATR) medials to Division-III syllables:\n- After non-coronal (grave) initials, Subdivision C: [ɰ/ɣ]\n- After retroflex sibilant initials: [ɹ]\n- After other coronal (acute) initials: [j]\n* At least one of RTR and ATR must be marked',
     }],
-    ['介音與元音同部位時省略', true, {
-      text: isZH ? null : 'Omit Medials Homorganic with the Vowel',
-      description: `ji → i\njwi → wi\n${currATR ? 選項.三C介音 + 'ɨ → ɨ' : ''}`,
-    }],
-    ['三C介音', [1, 'ɰ', 'ɣ̞', 'ɣ'], {
+    ['三C介音', [1, 'ɰ', 'ɣ'], {
       hidden: !currATR,
       text: isZH ? '三 C 介音' : 'Division-IIIC Medial',
       description: isZH ? '軟腭近音（ɨ~ɯ 對應的半元音）' : 'The velar approximant (the semivowel corresponding to [ɨ~ɯ])',
     }],
 
-    isZH ? '小舌音' : 'Uvulars',
-    ['見組非三等寫小舌音', true, {
-      text: isZH ? null : 'Transcribe Type-A Dorsal Initials as Uvulars',
-      description: isZH ? '也包括曉匣母非三等' : 'Type-A dorsal initials = 見 Jiàn group, 曉 Xiǎo, and 匣 Xiá',
-    }],
-    ['通江宕攝音節尾寫小舌音', false, {
-      text: isZH ? null : 'Transcribe Back Dorsal Codas as Uvulars',
-      description: isZH ? '代表靠後的舌面音' : 'Back dorsal codas = codas of the 通 Tōng, 江 Jiāng, and 宕 Dàng rhyme groups',
-    }],
-    ['後低元音寫a', true, {
-      hidden: 選項.通江宕攝音節尾寫小舌音 !== true,
-      text: isZH ? '後低元音寫 [a]' : 'Transcribe the Low Back Vowel as [a]',
-      description: isZH ?
-        '宕攝音節尾寫小舌音時，前後低元音互補，可進一步合併' :
-        'When transcribing the 宕 Dàng rhyme group codas as uvulars, the low front and back vowels are in complementary distribution and can be further merged',
-    }],
-
     isZH ? '其　他' : 'Misc',
-    ['支韻', [2, 'ie̯', 'ie', 'e'], {
-      text: isZH ? null : '支 Zhī Rhyme',
-    }],
-    ['微韻合口', [2, 'wɨj', 'uj'], {
-      text: isZH ? null : '微 Wēi Rhyme, Hékǒu 合口',
-    }],
     ['聲調記號', 0, {
       text: isZH ? null : 'Tone Marks',
       options: [
-        { text: isZH ? '上ˊ 去ˋ' : 'Rising [ˊ], Departing [ˋ]', value: ',\u0301,\u0300,' },
-        { text: isZH ? '上ʔ 去h' : 'Rising [ʔ], Departing [h]', value: ',ʔ,h,' },
+        { text: isZH ? '上ʔ 去h' : 'Rising [ʔ], Departing [h]', value: ',ʔ,h,,,ʔ,h,' },
         { text: isZH ? '五度符號' : 'Chao Tone Letters', value: '˦,˦˥,˦˩,˦,˨,˨˥,˨˩,˨' }, // ...陰調, ...陽調
-        { text: isZH ? '省略' : 'None', value: ',,,' },
+        { text: isZH ? '數字' : 'Tone Numbers', value: '44,45,41,4,22,25,21,2' }, // ...陰調, ...陽調
       ],
     }],
     ['音韻地位正則化', true, {
       text: isZH ? '音韻地位正則化' : 'Phonological Position Normalization',
       description: isZH ?
-        `銳音三 C₁ 韻 → 對應的 AB 韻（廢韻除外）
-         銳音幽韻 → 尤韻
-         明母尤韻 → 侯韻` :
-        `Division-III Subdivision-C₁ rhymes following coronal (acute) initials → Corresponding Subdivision-AB rhymes (except for the 廢 Fèi rhyme)
-         幽 Yōu rhyme following coronal (acute) initials → 尤 Yóu rhyme
-         尤 Yóu rhyme following the initial 明 Míng → 侯 Hóu rhyme`,
-    }],
-    ['幫組拼ə時添加w介音', false, {
-      text: isZH ?
-        選項.微韻合口 === 'wɨj' ?
-          '幫組拼 ɨ、ə 時添加 w 介音（蒸登韻除外）' :
-          '幫組拼 ə 時添加 w 介音（登韻除外）' :
-        選項.微韻合口 === 'wɨj' ?
-          'Insert [w] Between Labials and [ɨ]/[ə]' :
-          'Insert [w] Between Labials and [ə]',
-      description: isZH ? null :
-        `${選項.微韻合口 === 'wɨj' ?
-          'Except for the 蒸 Zhēng and 登 Dēng rhymes' :
-          'Except for the 登 Dēng rhyme'}
-         Labials = 幫 Bāng group`,
+        '銳音三 C₁ 韻 → 對應的 AB 韻（廢韻除外）\n銳音幽韻 → 尤韻\n明母尤韻 → 侯韻' :
+        'Division-III Subdivision-C₁ rhymes following coronal (acute) initials → Corresponding Subdivision-AB rhymes (except for the 廢 Fèi rhyme)\n幽 Yōu rhyme following coronal (acute) initials → 尤 Yóu rhyme\n尤 Yóu rhyme following the initial 明 Míng → 侯 Hóu rhyme',
     }],
   ];
 }
@@ -193,7 +145,7 @@ function get音節() {
     ...get音節核尾(),
     聲調: get聲調(),
   };
-  if (選項.見組非三等寫小舌音) 音節.聲母 = { k̙: 'q', k̙ʰ: 'qʰ', ŋ̙: 'ɴ', x̙: 'χ', ɣ̙: 'ʁ' }[音節.聲母] ?? 音節.聲母;
+  音節.聲母 = { k̙: 'q', k̙ʰ: 'qʰ', ŋ̙: 'ɴ', x̙: 'χ', ɣ̙: 'ʁ' }[音節.聲母] ?? 音節.聲母; // 固定：見組非三等寫小舌音=開
   if (!選項.RTR) 音節.聲母 = 音節.聲母.replace(/̙/g, '');
   if (['p', 'ŋ', 'ɣ'].includes(音節.聲母[0])) 音節.聲母 = 音節.聲母.replace('̙', 選項.字母有降部時的RTR);
   if (選項.ATR) 音節.介音 = when([
@@ -202,19 +154,13 @@ function get音節() {
     ['銳音 三等 非 以母', 'j'],
     ['', ''],
   ]) + 音節.介音;
-  if (選項.通江宕攝音節尾寫小舌音) {
-    if (is`通江宕攝`) 音節.尾 = { k: 'q', ŋ: 'ɴ' }[音節.尾];
-    if (選項.後低元音寫a && 音節.核 === 'ɑ') 音節.核 = 'a';
-  }
-  if (is`支韻`) 音節.核 = 選項.支韻;
-  if (is`微韻 非 開口`) 音節.核 = 選項.微韻合口.slice(-2, -1);
-  if (選項.幫組拼ə時添加w介音 && ['ɨ', 'ə'].includes(音節.核) && is`幫組 非 曾攝`) 音節.介音 += 'w';
-
+  // 固定：通江宕攝音節尾寫小舌音=關、後低元音寫a=關；幫組拼ə時添加w介音=關
+  if (is`支韻`) 音節.核 = 'ie';               // 固定：支韻 = ie
+  if (is`微韻 非 開口`) 音節.核 = 'u';         // 固定：微韻合口 = uj
   if (is`四等` && 音節.核 === 'a') 音節.介音 = 'j' + 音節.介音; // 爹小韻
-  if (選項.介音與元音同部位時省略) {
-    if (音節.核[0] === 'i') 音節.介音 = 音節.介音.replace('j', '');
-    if (音節.核[0] === 'ɨ') 音節.介音 = 音節.介音.replace(選項.三C介音, '');
-  }
+  // 固定：介音與元音同部位時省略=開
+  if (音節.核[0] === 'i') 音節.介音 = 音節.介音.replace('j', '');
+  if (音節.核[0] === 'ɨ') 音節.介音 = 音節.介音.replace(選項.三C介音, '');
   if (['u', 'o'].includes(音節.核[0])) 音節.介音 = 音節.介音.replace('w', '');
   音節.首 = 音節.聲母 + 音節.介音;
   音節.韻基 = 音節.核 + 音節.尾;
