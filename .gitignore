@@ -8,3 +8,7 @@ _bundle/
 build/
 dist/
 
+
+desktop-fix.log
+desktop-error.log
+
