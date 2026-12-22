@@ -1,0 +1,371 @@
+if (!音韻地位) return [
+  ['影疑母開口洪音聲母', [1, '零聲母', 'ŋ']],
+  ['臻深咸山曾梗入聲字主元音', [1, '默認', '併入 ɛ', '併入 ə'], { hidden: 選項.寫出入聲韻尾 === false }],
+  ['寫出入聲韻尾', true],
+];
+
+const is = (x) => 音韻地位.屬於(x);
+/* 三個設定項的取值（呼叫方沒傳時按默認：零聲母、默認、寫 ʔ） */
+const 影疑洪音 = 選項.影疑母開口洪音聲母 === 'ŋ' ? 'ŋ' : '';
+const 入聲主元音 = (選項.臻深咸山曾梗入聲字主元音 === '兼有' ? '默認' : 選項.臻深咸山曾梗入聲字主元音) || '默認';
+const 寫入聲尾 = 選項.寫出入聲韻尾 !== false;
+const 果攝滯古 = ['大他那爸'].join('');
+const 蟹攝二等歸假攝字 = ['咼(呙)扠哇洼絓畫(画)罣罷(罢)', '佳鼃娃卦涯', '灑蝸話(话)掛挂查叉杈衩'].join('');
+const 流攝幫滂並母未歸遇攝字 = ['浮桴蜉䳕抔掊裒婄箁䍌蔀捊', '不否缶剖紑鴀缹秠'].join('');
+const 流攝明母歸遇攝字 = ['母拇', '戊姆呣'].join('');
+const 匣母讀零聲母= ['完院丸皖莞芄紈垸晥汍綄','螢熒䁝褮滎'].join('');
+
+function 調整(表達式, 調整屬性) { if (is(表達式)) 音韻地位 = 音韻地位.調整(調整屬性); }
+
+if (['鼻'].includes(字頭)) 調整('脂韻 入聲', { 韻: '真' });
+if (is`云母 通攝 舒聲`) 音韻地位 = 音韻地位.調整('匣母', ['匣母三等']);
+
+function 聲母規則() {
+  if (is('幫母')) {
+    if(['不'].includes(字頭)&&is('入聲'))return 'p';
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':'p';
+  }
+  if (is('滂母')) {
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':'pʰ';
+  }
+  if (is('並母')) {
+    return is('東韻 三等 或 鍾微廢文元凡虞尤陽韻')?'f':is('平聲')?'pʰ':'p';
+  }
+  if (is('明母')) {
+    return is('微廢文元凡虞陽韻')?'ʋ':'m';
+  }
+
+  if (is('端母')) return 't';
+  if (is('透母')) return 'tʰ';
+  if (is('定母')) return is('平聲')?'tʰ':'t';
+  if (is('泥母')) return 'n';
+  if (is('來母 非 三等')) return 'l';
+
+  if (is('知母')) return 'tʃ';
+  if (is('徹母')) return 'tʃʰ';
+  if (is('澄母')) return is('平聲')?'tʃʰ':'tʃ';
+  if (is('孃母')) return 'n';
+  if (is('來母')) return 'l';
+
+  if (is('精母')) return 'ts';
+  if (is('清母')) return 'tsʰ';
+  if (is('從母')) return is('平聲')?'tsʰ':'ts';
+  if (is('心母')) return 's';
+  if (is('邪母')) return is('止攝 開口 平聲')?'tsʰ':'s';
+
+  if (is('莊母')) return 'tʃ';
+  if (is('初母')) return 'tʃʰ';
+  if (is('崇母')) return is('止攝')?'ʃ':is('平聲')?'tʃʰ':'tʃ';
+  if (is('生母')) return 'ʃ';
+  if (is('俟母')) return 'ʃ';
+
+  if (is('章母')) return 'tʃ';
+  if (is('昌母')) return 'tʃʰ';
+  if (is('常母')) return is('陽聲韻 平聲')?'tʃʰ':'ʃ';
+  if (is('書母')) return 'ʃ';
+  if (is('船母')) return 'ʃ';
+  if (is('日母')) return is('止攝 開口')?'':'ʒ';
+
+  if (is('見母')) return 'k';
+  if (is('溪母')) return 'kʰ';
+  if (is('羣母')) return is('平聲')?'kʰ':'k';
+  if (is('疑母')) return '';
+
+  if (is('曉母')) return 'x';
+  if (is('匣母')) return (匣母讀零聲母.includes(字頭))?'':'x';
+  if (is('影母')) return '';
+  if (is('云母')) return '';
+  if (is('以母')) return '';
+
+  throw new Error('無聲母規則');
+}
+
+function 韻母規則() {
+  // 通攝（舒聲介音幾乎全丢，只剩平聲溪、羣母的「穹、窮」；入聲見組與孃母「衄」仍帶介音）
+  if (is('東冬韻 一等')) return 'ʊŋ';
+  if (is('東韻 三等 舒聲 溪母')) return 'iʊŋ';
+  if (is('鍾韻 三等 平聲 溪母')) return 'iʊŋ';
+  if (is('東鍾韻 三等 平聲 羣母')) return 'iʊŋ';
+  if (is('東鍾韻 三等 喉音')) return 'iʊŋ';
+  if (is('東鍾韻 三等 入聲 牙喉音')) return 'iʊŋ';
+  if (is('東鍾韻 三等 入聲 孃母')) return 'iʊŋ';   // 衄 niʊʔ
+  if (is('東鍾韻 三等')) return 'ʊŋ';
+
+  // 江攝
+  if (is('江韻 影母 入聲')) return 'uaŋ';
+  if (is('江韻 牙喉音')) return 'iaŋ';
+  if (is('江韻')) return is('知莊組')?'uaŋ':'aŋ';
+
+  // 止攝
+  if (is('支脂之微韻 開口 日母')) return 'ɯ';
+  if (is('支脂之微韻 開口')) return is('精莊組')?'ɿ':is('章組')?'ʅ':'i';
+  if (is('支脂之微韻 合口')) return is('莊組')?'uai':'uəi';
+  if (is('支脂韻 幫母 平聲 或 脂韻 明母')) return 'əi';//碑、悲、美、媚
+  if (is('支脂之韻')) return 'i';
+  if (is('微韻')) return is('幫組')?'əi':'i';
+
+
+  // 遇攝
+  if (is('魚韻')) return is('莊組')?'ɔ':'y';
+  if (is('虞韻')) return is('莊組')?'ɔ':is('幫組')?'u':'y';
+  if (is('模韻')&&['作祚胙阼飵秨錯措厝謨摸膜嫫摹'].join('').includes(字頭)) return 'ɔ';
+  if (is('模韻')) return 'u';
+
+  // 蟹攝
+  if (is('齊韻')) return is('合口')?'uəi':'i';
+  if (is('祭韻 莊組 開口')) return 'ɿ'
+  if (is('祭韻 以母 合口')) return 'yi'
+  if (is('祭韻')) return is('合口')?'uəi':'i';
+  if (is('泰韻 疑母 合口')) return 'uai';
+  if (is('泰韻')) return is('開口')?'ai':is('幫組')?'əi':'uəi';
+  if (is('佳皆夬韻')&&蟹攝二等歸假攝字.includes(字頭)) return 'a';
+  if (is('佳皆夬韻')) return 'ai';
+  if (is('灰韻')) return is('合口')?'uəi':'əi';
+  if (is('咍韻')) return 'ai';
+  if (is('廢韻 開口')) return is('章組')?'iai':'i';
+  if (is('廢韻')) return is('合口')?'uəi':'əi';
+
+  // 臻攝
+  //if (is('真韻 來母 合口')) return 'ən'; 
+  if (is('真韻')) return is('莊組')?'ən':'in';
+  if (is('殷韻')) return 'in';
+  if (is('臻韻')) return 'ən';
+  if (is('文韻 入聲')) return is('幫組')?'un':'in';
+  if (is('文韻')) return is('幫組')?'ən':'in';
+  if (is('元韻')) return is('幫莊組')?'an':'iɛn';
+  if (is('魂韻')) return is('合口 或 入聲')?'un':'ən';
+  if (is('痕韻')) return 'ən';
+
+  // 山攝
+  if (is('寒韻 幫組')) return 'ɔn';
+  if (is('寒韻')) return is('開口')?'an':'uɔn';
+  if (is('刪山韻')) return 'an';
+  if (is('仙韻')) return is('莊組')?'an':'iɛn';
+  if (is('先韻')) return 'iɛn';
+
+  // 效攝
+  if (is('蕭韻')) return 'iau';
+  if (is('宵韻')) return 'iau';
+  if (is('肴韻')) return 'au';
+  if (is('豪韻')) return 'au';
+
+  // 果攝
+  if (is('歌韻 一等')&&果攝滯古.includes(字頭)) return 'a';
+  if (is('歌韻 一等')) return 'ɔ';
+  if (is('歌韻 三等')) return is('幫組')?'a':'iɛ';
+
+  // 假攝
+  if (is('麻韻 二等')) return 'a';
+  if (is('麻韻 三等')) return 'iɛ';
+  if (is('麻韻 四等')) return 'iɛ';
+
+  // 宕攝
+  if (is('陽韻 幫組')) return 'aŋ';
+  if (is('陽韻 合口')) return is('入聲')?'iaŋ':'uaŋ';
+  if (is('陽韻')) return is('莊組')?'uaŋ':'iaŋ';
+  if (is('唐韻')) return 'aŋ';
+
+  // 梗攝
+  if (is('庚耕韻 二等 匣母 開口 非 入聲')&&['行莖幸倖杏荇洐莕'].join('').includes(字頭)) return 'iŋ';
+  if (is('庚耕韻 二等 影母 開口 非 入聲')) return 'iŋ';
+  if (is('庚耕韻 端組')) return 'a';
+  if (is('庚耕韻 二等')) return is('幫組 舒聲')?'ʊŋ':'əŋ';
+  if (is('庚韻 莊組')) return 'əŋ';
+  if (is('庚韻 三等')) return 'iŋ';
+  if (is('青韻')) return 'iŋ';
+  if (is('清韻')) return 'iŋ';
+
+
+  // 曾攝
+  if (is('蒸韻')) return is('莊組')?'əŋ':'iŋ';
+  if (is('登韻'))  return is('幫組 舒聲')?'ʊŋ':'əŋ';
+
+  // 流攝
+  if (is('尤侯韻 明母')&&流攝明母歸遇攝字.includes(字頭)) return 'u';
+  if (is('尤侯韻 明母')) return 'əu';
+  if (is('尤侯韻 幫滂並母')&&流攝幫滂並母未歸遇攝字.includes(字頭)) return 'əu';
+  if (is('尤侯韻 幫滂並母')) return 'u';
+  if (is('尤韻')) return is('莊組')?'əu':'iəu';
+  if (is('幽韻')) return is('幫滂並母')?'iau':'iəu';
+  if (is('侯韻')) return 'əu';
+
+  // 深攝
+  if (is('侵韻')&&['入'].join('').includes(字頭)) return 'yin';
+  if (is('侵韻')) return is('莊組')?'ən':'in';
+
+  // 咸攝
+  if (is('覃韻')) return 'an';
+  if (is('談韻')) return 'an';
+  if (is('凡韻')) return 'an';
+  if (is('嚴鹽添韻')) return is('莊組')?'an':'iɛn';
+  if (is('咸銜韻')) return 'an';
+
+  throw new Error('無韻母規則');
+}
+
+function 聲調規則() {
+  if (1) {
+    if (is('全清 或 次清')) {
+      if (is('平聲')) return '⁵⁵'; // 陰平
+      if (is('上聲')) return '⁵³'; // 陰上
+      if (is('去聲')) return '²⁴'; // 陰去
+      if (is('入聲')) return 寫入聲尾 ? '³' : '³³'; // 陰入
+    }
+    else {
+      if (is('平聲')) return '²¹'; // 陽平
+      if (is('全濁 上聲')) return '²⁴'; // 陽上
+      if (is('上聲')) return '⁵³'; // 陽上
+      if (is('去聲')) return '²⁴'; // 陽去
+      if (is('次濁 入聲')) return 寫入聲尾 ? '³' : '³³'; // 陽入
+      if (is('入聲')) return 寫入聲尾 ? '³' : '³³'; // 陽入
+    }
+  }
+
+  throw new Error('無聲調規則');
+}
+
+let 聲母 = 聲母規則();
+let 韻母 = 韻母規則();
+let 聲調 = 聲調規則();
+
+if (is('入聲')) {
+
+  if (韻母.endsWith('n')) 韻母 = 韻母.slice(0, -1) + 'ʔ';
+  else if (韻母.endsWith('ŋ')) 韻母 = 韻母.slice(0, -1) + 'ʔ';
+  //韻母=韻母.replace('iʔ','iəʔ');
+
+}
+
+if (is('合口')) {
+  韻母='u'+韻母;
+
+  if(is("非 止蟹攝"))
+韻母=韻母.replace('ui','y');
+  if(is("非 牙喉音"))
+韻母=韻母.replace('uɔ','ɔ');
+韻母=韻母.replace('uu','u');
+韻母=韻母.replace('uy','y');
+}
+if(is('宕江攝 入聲'))
+{
+韻母=韻母.replace('a','ɔ');
+韻母=韻母.replace('yɔ','iɔ');
+}
+
+韻母=韻母.replace('un','uən');
+韻母=韻母.replace('yn','yin');
+韻母=韻母.replace('yŋ','yiŋ');
+韻母=韻母.replace('yʔ','yiʔ');
+韻母=韻母.replace('uʔ','ʊʔ');
+
+if(is("曾梗攝 合口")&&!['礦鑛'].join('').includes(字頭))韻母=韻母.replace('uəŋ','ʊŋ');
+if(is("曾梗攝 合口"))韻母=韻母.replace('uəŋ','uaŋ');
+
+if(is("曾梗攝 合口 三四等"))
+{
+if(聲母===""&&is("非 云母")){韻母=韻母.replace('yiŋ','iŋ');}
+韻母=韻母.replace('yiŋ','iʊŋ');
+}
+
+if(韻母==="yi")
+{韻母="uəi";聲母="ʒ";}
+
+if(is('牙喉音 開口 二等 非 梗江攝'))
+{
+  韻母='i'+韻母;
+  if(is('蟹攝 溪影母'))
+  {韻母=韻母.replace(/^i/,'');}
+}
+
+
+if(is('寒覃談唐韻  入聲'))
+{
+  if(is('牙喉音'))
+韻母=韻母.replace('a','ɔ');
+if(is('舌齒音'))
+韻母=韻母.replace('uɔ','ɔ');
+}
+
+if(is('疑母'))
+{
+  if(韻母[0]==='i'&&(is('齊之尤蒸陽韻 或 侵仙先元庚韻 入聲')))
+{
+聲母=聲母.replace('','n');
+}
+}
+
+/* 影、疑母 開口洪音：現代北京音兩者已混，故同一個開關決定怎麼寫。
+   判準只用韻母首字符（不寫 i / y / u / ʊ）：i、y 起頭是細音（疑母細音已於上段併入 n），
+   u、ʊ 起頭是合口性質；兩者都不屬於「開口洪音」。
+   如此「侯」這類開合中立而實際讀開口的洪音能進來（偶 ŋəu、歐 ŋəu），
+   而「模」讀 u、「東」讀 ʊŋ 這類實際是合口的會被排除（五 u、烏 u、翁 ʊŋ 不動）。 */
+if (影疑洪音 === 'ŋ' && is`(影母 或 疑母)` && !'iuyʊ'.includes(韻母[0] || '')) 聲母 = 'ŋ';
+
+if(is('知章莊組 非 孃母 或 日母'))
+{
+if(韻母[0]==='i'||韻母[0]==='y')
+{
+韻母=韻母.replace('in','ən');
+韻母=韻母.replace('iŋ','əŋ');
+韻母=韻母.replace('iʔ','əʔ');
+if(韻母==='i')韻母=韻母.replace('i','ɨ');
+else
+{
+韻母=韻母.replace('i','');
+if(韻母==='ə')韻母=韻母+'i';
+韻母=韻母.replace('y','u');
+韻母=韻母.replace('uɨn','uən');
+韻母=韻母.replace('uɨʔ','uəʔ');
+if(韻母==='u')韻母=韻母.replace('u','ʯ');
+}
+}
+韻母=韻母.replace('uɔ','ɔ');
+}
+
+if(is('莊組 或 知組 二等'))
+{
+  if(is('止臻攝 開口 或 流深曾梗通攝 或 宕江攝 入聲'))聲母=聲母.replace('ʃ','s');
+}
+
+/* 臻深咸山曾梗 入聲（以及假攝）的主元音：按「攝 + 聲母組」分五欄定值。
+ *
+ *   欄位       默認   併入 ɛ   併入 ə   ←（不寫 ʔ 時固定按「併入 ɛ」那一欄，再去掉 ʔ）
+ *   ① 臻深曾梗·知章日   ə      ɨ        ɨ
+ *   ② 臻深曾梗·莊組     ə      ɛ        ə
+ *   ③ 臻曾梗·其餘一二等 ə      ɛ        ə
+ *   ④ 咸山·知章日       ɛ      ɛ        ə
+ *   ⑤ 假攝·知章日       ɛ      ɛ        ə
+ *   合口各自作 uə / uɛ / ʉ；只處理洪音（韻母不含 i / y），細音如 iɛʔ、yɛʔ 不動。
+ */
+{
+  const 知章日 = is`知章組 或 日母`;
+  const 莊 = is`莊組`;
+  const 臻深曾梗 = is`臻攝 或 深攝 或 曾攝 或 梗攝`;
+  const 咸山 = is`山攝 或 咸攝`;
+  const 模式 = 寫入聲尾 ? 入聲主元音 : '併入 ɛ';
+  const 表 = {
+    '默認': { 1: 'ə', 2: 'ə', 3: 'ə', 4: 'ɛ', 5: 'ɛ' },
+    '併入 ɛ': { 1: 'ɨ', 2: 'ɛ', 3: 'ɛ', 4: 'ɛ', 5: 'ɛ' },
+    '併入 ə': { 1: 'ɨ', 2: 'ə', 3: 'ə', 4: 'ə', 5: 'ə' },
+  }[模式] || null;
+  if (表 && /^u?[əɛ]ʔ?$/.test(韻母)) {
+    let 欄 = 0;
+    if (臻深曾梗 && 知章日) 欄 = 1;
+    else if (臻深曾梗 && 莊) 欄 = 2;
+    else if (is`臻攝 或 曾攝 或 梗攝` && !知章日 && !莊) 欄 = 3;
+    else if (咸山 && 知章日) 欄 = 4;
+    else if (is`假攝` && 知章日) 欄 = 5;
+    if (欄) {
+      const 尾 = 韻母.endsWith('ʔ') ? 'ʔ' : '';
+      const 合 = 韻母.startsWith('u');
+      let v = 表[欄];
+      if (合) v = v === 'ʅ' ? 'ʯ' : 'u' + v;
+      韻母 = v + 尾;
+    }
+  }
+}
+
+/* 不寫入聲韻尾時：去掉 ʔ，順帶把 ʊ 併作 u（調值已在 聲調規則 裏改作 ³³） */
+if (!寫入聲尾 && is`入聲`) 韻母 = 韻母.replace('ʔ', '').replace(/ʊ/g, 'u').replace('yi', 'y');
+
+return 聲母 + 韻母 + 聲調;

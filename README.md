@@ -39,3 +39,9 @@ curl -X POST http://127.0.0.1:8766/synth -H "Content-Type: application/json" -d 
 ## 许可
 
 **GPL-3.0-or-later**（见 `LICENSE`）。依赖的 VoxFigura 同为 GPL-3.0-or-later；本项目的模型/引擎来自 VoxFigura。
+
+## 推導器與文本快照（`schemes/`）
+
+`schemes/derivers/` 與 `schemes/texts/` 是 `../NewIPATTS-main` 對應目錄的**留檔快照**（2026-12-22 修音後）。
+**以 `NewIPATTS-main` 為準**——界面（derive.html）讀寫的都是 `NewIPATTS-main/derivers/`，
+改完後跑 `python scripts/sync_schemes.py` 即可刷新這份快照。
