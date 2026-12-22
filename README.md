@@ -8,9 +8,13 @@
 | 文件 | 作用 |
 |---|---|
 | `ipa_say.py` | 核心：IPA → `text2ipa` 时间线 → `IPA2Tract-Lite` → `Tract2Vox` 24 kHz 声码器 |
-| `server.py` | 本地 HTTP 服务（`127.0.0.1:8766`）：`GET /health`、`POST /synth`、`POST /synth_batch` |
-| `web/index.html` | 测试页面 |
-| `启动.bat` | Windows 双击：起服务 + 开页面 |
+| `desktop.py` | 桌面窗口入口：起本地服务 + 用 WebView2 原生窗口打开界面（不弹浏览器） |
+| `host/webview_host.cs` | 极简 C# WebView2 窗口宿主源码（`host/webview_host.exe` 由 csc 编译，不依赖 pythonnet） |
+| `server.py` | 本地 HTTP 服务（`127.0.0.1:8766`）：界面静态文件、`/api/texts` `/api/derivers` `/api/save`、`/health` `/synth` `/synth_batch` |
+| `web/index.html` | 旧测试页面（`/test`） |
+| `启动.bat` | Windows 双击：以桌面窗口启动（pythonw desktop.py） |
+| `停止.bat` | 停掉 8766 服务 |
+| `build_exe.py` | PyInstaller 打包成免安装 exe（`dist/voxfigura-local/`） |
 | `scripts/export-voxfigura-lexicon.mjs` | 把推導器字→IPA 导成 VoxFigura BYOD 用的 TSV（带五度调号） |
 
 ## 已做的处理
@@ -32,7 +36,8 @@
 ## 启动
 
 ```
-python server.py            # http://127.0.0.1:8766/
+python desktop.py           # 原生桌面窗口（WebView2），不开浏览器
+python server.py            # 纯 HTTP 服务，浏览器打开 http://127.0.0.1:8766/
 curl -X POST http://127.0.0.1:8766/synth -H "Content-Type: application/json" -d '{"ipa":"t ʂ ʅ42 a55"}'
 ```
 
@@ -54,7 +59,8 @@ python build_exe.py
 
 需要：本机 PyInstaller、同级 `../NewIPATTS-main`（界面与推導器）、同级 `../voxfigura`（引擎+模型）。
 产物在 `dist/voxfigura-local/voxfigura-local.exe`（整个 `dist/voxfigura-local` 目录一起拷走即可，约 390 MB）：
-双击 exe → 启动 http://127.0.0.1:8766/ 并自动开浏览器。
+双击 exe → 启动 http://127.0.0.1:8766/ 并打开**原生桌面窗口**（WebView2，不弹浏览器）。
+需要系统有 WebView2 Runtime（Windows 10/11 自带）。
 
 - `server.py` 同时负责界面静态文件、`/api/texts`、`/api/derivers`、`/api/save`、`/synth`、`/synth_batch`，**不需要 Node**
 - 首次运行会在 exe 旁边生成 `data/derivers`、`data/texts`（可写，用来改推導方案与文本）

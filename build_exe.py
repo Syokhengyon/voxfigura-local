@@ -53,6 +53,19 @@ def stage():
         shutil.copy2(f, UI / "texts" / f.name)
 
     _copy(VOX / "engine", BUNDLE / "voxfigura" / "engine", ignore=_ignore_engine)
+
+    # WebView2 窗口宿主（C# WebForms，无 pythonnet 依赖）
+    hostdir = ROOT / "host"
+    hostexe, hostcs = hostdir / "webview_host.exe", hostdir / "webview_host.cs"
+    if not hostexe.exists() or hostexe.stat().st_mtime < hostcs.stat().st_mtime:
+        csc = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+        subprocess.check_call([
+            csc, "/nologo", "/target:winexe", "/out:webview_host.exe",
+            "/r:Microsoft.Web.WebView2.Core.dll", "/r:Microsoft.Web.WebView2.WinForms.dll",
+            "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll",
+            "/r:System.Core.dll", "/r:System.Net.Http.dll", "webview_host.cs",
+        ], cwd=str(hostdir))
+    _copy(hostdir, BUNDLE / "host")
     print("staged:", BUNDLE)
 
 
@@ -68,7 +81,12 @@ def build():
         "--paths", eng, "--paths", kf,
         "--add-data", f"{UI};ui",
         "--add-data", f"{BUNDLE / 'voxfigura'};voxfigura",
+        "--add-data", f"{BUNDLE / 'host'};host",
         "--hidden-import", "ipa_say",
+        "--noconsole",
+        # pythonnet/pywebview 只作源码模式的兜底，打包版用 host/webview_host.exe，不需要它们
+        "--exclude-module", "pythonnet", "--exclude-module", "clr", "--exclude-module", "clr_loader",
+        "--exclude-module", "webview",
         # 用不到的重量级依赖（torch 等是本项目明确不用的，PyInstaller 顺着可选 import 拉进来了）
         "--exclude-module", "torch", "--exclude-module", "torchaudio",
         "--exclude-module", "numba", "--exclude-module", "llvmlite",
@@ -78,7 +96,7 @@ def build():
         "--exclude-module", "yapf", "--exclude-module", "blib2to3",
         "--exclude-module", "PyQt5", "--exclude-module", "matplotlib",
         "--exclude-module", "pandas", "--exclude-module", "pytest",
-        str(ROOT / "server.py"),
+        str(ROOT / "desktop.py"),
     ]
     print("run:", " ".join(cmd[:12]), "...")
     rc = subprocess.call(cmd, cwd=str(ROOT))

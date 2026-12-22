@@ -292,6 +292,10 @@ class H(BaseHTTPRequestHandler):
             self._send(400, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False).encode("utf-8"))
 
 
+def make_server(host="127.0.0.1", port=8766):
+    return ThreadingHTTPServer((host, port), H)
+
+
 def main():
     host, port = "127.0.0.1", 8766
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -306,7 +310,7 @@ def main():
         except Exception:
             pass
     try:
-        ThreadingHTTPServer((host, port), H).serve_forever()
+        make_server(host, port).serve_forever()
     except KeyboardInterrupt:
         pass
 
