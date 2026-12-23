@@ -282,8 +282,31 @@ def say_tokens(tokens, dur=0.16, f0=120.0, spk_name="default-male"):
     return wav, 24000, info
 
 
-def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
-    """整段一次送进原厂时间线（连续语流），再按每个 item 的调值铺 F0。"""
+def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
+              _drop_lead_sil=False, _drop_trail_sil=False):
+    """整段一次送进原厂时间线（连续语流），再按每个 item 的调值铺 F0。
+    音节数超限（韵律模型 ≤400 音节、单窗 ≤60 秒）时自动拆小段合成，再把 wav 拼成一条。"""
+    _n_tok = sum(1 for toks, _g in items if toks)
+    _limit = int(max(30, min(250, 100 * 0.16 / max(0.05, float(dur)))))
+    if _n_tok > _limit:
+        parts, cur_part, cnt = [], [], 0
+        for it in items:
+            if it[0] and cnt >= _limit and cur_part:
+                parts.append(cur_part); cur_part = []; cnt = 0
+            cur_part.append(it)
+            if it[0]:
+                cnt += 1
+        if cur_part:
+            parts.append(cur_part)
+        if len(parts) > 1:
+            wavs, frames, samples, pros = [], 0, 0, True
+            for k, part in enumerate(parts):
+                w, sr, info = say_batch(part, dur=dur, f0=f0, spk_name=spk_name,
+                                        _drop_lead_sil=(k > 0), _drop_trail_sil=(k < len(parts) - 1))
+                wavs.append(w); frames += int(info.get("frames", 0)); samples += len(w)
+                pros = pros and bool(info.get("prosody", False))
+            return np.concatenate(wavs), 24000, {"frames": frames, "samples": samples,
+                                                  "spans": 0, "prosody": pros, "chunks": len(parts)}
     flat = []      # (符号, item_idx, 调值)
     item_syms, item_tone, item_order = {}, {}, []
     gaps = {}      # 字符 item_idx → 它后面的停顿 ms（标点/换行/分段）
@@ -311,6 +334,10 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
     tl = convert_text_to_timeline("[ " + " ".join(s for s, _, _ in flat) + " ]", lang="auto",
                                   bpm=bpm, base_f0=float(f0), tone_sandhi=False)
     kfs = tl.get("keyframes") or []
+    if _drop_lead_sil and kfs and str(kfs[0].get("role", "")) == "silence":
+        kfs = kfs[1:]
+    if _drop_trail_sil and kfs and str(kfs[-1].get("role", "")) == "silence":
+        kfs = kfs[:-1]
     spans, cur, pos, last_item, last_tone, prev_item = [], 0, 0, 0, None, None
     for k in kfs:
         ipa = str(k.get("ipa", "")).strip()
