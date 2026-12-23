@@ -61,6 +61,21 @@ VOWELS = set("aeiouyæɑɒɛɜəɤɪʊɨʉɯɐʌɔɵøœ")
 CODA_STOPS = {"p", "t", "k"}
 DIPH_SYMS = {"aɪ", "aʊ", "eɪ", "oʊ", "ɔɪ", "ɑʊ"}
 FRIC = {"ts": "s", "tʂ": "ʂ", "tʃ": "ʃ", "tɕ": "ɕ", "dz": "z", "dʐ": "ʐ", "dʒ": "ʒ", "dʑ": "ʑ", "pf": "f"}
+CODA_GLIDES = ("ɪ", "ʊ", "ʏ", "ɤ")      # 复韵母的尾滑音（短）
+MEDIAL_GLIDES = ("j", "w", "ɥ", "ɰ")    # 复韵母的介音滑音（短）
+
+
+def _prosody_phones(syms):
+    """韵律模型用：把「元音 + 尾滑音」并成一个复韵母符号（aɪ/aʊ/eɪ/oʊ/əɪ/…）。
+    模型是按每个 phone 各算一段时长的，拆开送会把复韵母算成两段→整体拉长；
+    并成一个 2 字符元音后（phonetics 里按 0.55/0.45 混合音色），只算一段时长。"""
+    out = []
+    for s in syms:
+        if out and s in CODA_GLIDES and out[-1][-1] in VOWELS:
+            out[-1] = out[-1] + s
+        else:
+            out.append(s)
+    return out or list(syms)
 
 
 def is_voiced(ipa: str) -> bool:
@@ -195,16 +210,26 @@ def _item_spans(tokens, dur, f0):
                           "phase": "normal", "voiced": is_voiced(FRIC[ipa]), "pose_source": "model"})
             cur += nfx
     # 库里没有的复韵母（eu 之类）已拆成「元音 + ɪ/ʊ」：把滑音段压到 30%，听感上就是滑过去
+    # 介音 j/w/ɥ/ɰ 也压到 35%：它们是过渡滑音，不该按一个完整音的长度念
     glide_ids = set()
     for idx, s in enumerate(spans):
-        if s["phase"] == "normal" and s["ipa"] in ("ɪ", "ʊ", "ʏ", "ɤ") and idx > 0:
-            prev = spans[idx - 1]
-            if prev["phase"] == "normal" and prev["ipa"] and prev["ipa"][-1] in VOWELS:
-                n = s["end_frame"] - s["start_frame"]
-                new_n = max(2, int(round(n * 0.30)))
-                s["end_frame"] = s["start_frame"] + new_n
-                cur -= (n - new_n)
-                glide_ids.add(id(s))
+        if idx == 0 or s["phase"] != "normal":
+            continue
+        prev = spans[idx - 1]
+        if prev["phase"] not in ("normal", "release", "aspiration") or not prev["ipa"]:
+            continue
+        if s["ipa"] in CODA_GLIDES and prev["ipa"][-1] in VOWELS:
+            n = s["end_frame"] - s["start_frame"]
+            new_n = max(2, int(round(n * 0.30)))
+            s["end_frame"] = s["start_frame"] + new_n
+            cur -= (n - new_n)
+            glide_ids.add(id(s))
+        elif s["ipa"] in MEDIAL_GLIDES:
+            n = s["end_frame"] - s["start_frame"]
+            new_n = max(2, int(round(n * 0.35)))
+            s["end_frame"] = s["start_frame"] + new_n
+            cur -= (n - new_n)
+            glide_ids.add(id(s))
     # 统一每个音节的长度（原来：塞音+元音 ~250ms，复韵母两段 290ms → 长短差太大）
     target = max(20, int(round(float(dur) * 1.9 * HZ)))
     body = sum(s["end_frame"] - s["start_frame"] for s in spans if s["phase"] != "silence")
@@ -391,15 +416,18 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
         spans.append({"start_frame": cur, "end_frame": cur + nfg, "ipa": "sil",
                       "phase": "silence", "voiced": False, "pose_source": "model"})
         cur += nfg
-    # 短滑音：元音后的 ɪ/ʊ/ʏ/ɤ 压到 30%，重排帧号
-    glide_ids = set()
+    # 短滑音（同字内才压）：复韵母尾滑音 ɪ/ʊ/ʏ/ɤ 压到 30%，介音滑音 j/w/ɥ/ɰ 压到 35%
     for idx, s in enumerate(spans):
-        if s["phase"] == "normal" and s["ipa"] in ("ɪ", "ʊ", "ʏ", "ɤ") and idx > 0:
-            prev = spans[idx - 1]
-            if prev["phase"] == "normal" and prev["ipa"] and prev["ipa"][-1] in VOWELS:
-                n = s["end_frame"] - s["start_frame"]
-                s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.30)))
-                glide_ids.add(id(s))
+        if idx == 0 or s["phase"] != "normal" or not s["ipa"]:
+            continue
+        prev = spans[idx - 1]
+        if prev.get("_item") != s.get("_item") or prev["phase"] not in ("normal", "release", "aspiration") or not prev["ipa"]:
+            continue
+        n = s["end_frame"] - s["start_frame"]
+        if s["ipa"] in CODA_GLIDES and prev["ipa"][-1] in VOWELS:
+            s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.30)))
+        elif s["ipa"] in MEDIAL_GLIDES:
+            s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.35)))
     cur2 = 0
     for s in spans:
         n = max(1, s["end_frame"] - s["start_frame"])
@@ -411,13 +439,17 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
     trend_by_j, global_scale = {}, 1.0
     if _PB is not None and item_order:
         try:
-            syls = [{"text": "".join(item_syms[i]), "phones": item_syms[i],
+            syls = [{"text": "".join(item_syms[i]), "phones": _prosody_phones(item_syms[i]),
                      "tone": item_tone.get(i, ""), "lang_hint": "ipa",
                      "pause_ms": float(gaps.get(i, 0.0)), "phrase_end": i in gaps}
                     for i in item_order]
+            # 韵律接口的 speed_scale 被钳在 0.5–2.0；语速再慢 / 再快时，用目标时长补回（否则慢速档没区别）
+            _s_des = 0.16 / max(0.05, float(dur))
+            _s_pb = max(0.5, min(2.0, _s_des))
+            _speed_comp = _s_pb / _s_des
             pres = _PB.predict({"text": " ".join("".join(item_syms[i]) for i in item_order),
                                 "lang": "ipa", "base_f0": float(f0), "ipa_syllables": syls,
-                                "tone_sandhi": False, "speed_scale": max(0.5, min(2.0, 0.16 / max(0.05, float(dur)))), "pitch_scale": 1.0})
+                                "tone_sandhi": False, "speed_scale": _s_pb, "pitch_scale": 1.0})
             kfs2 = pres.get("keyframes") or []
             dur_by_syl = {}
             for kf in kfs2:
@@ -428,7 +460,7 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
                 td = dur_by_syl.get(f"ipa_{j+1:02d}", 0.0)
                 if td <= 0:
                     continue
-                tgt = max(2, int(round(td * HZ / 1000.0)))
+                tgt = max(2, int(round(td * _speed_comp * HZ / 1000.0)))
                 sp_i = [sp for sp in spans if sp.get("_item") == idx]
                 cur_i = sum(sp["end_frame"] - sp["start_frame"] for sp in sp_i)
                 if cur_i <= 0:
