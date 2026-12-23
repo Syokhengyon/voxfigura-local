@@ -181,6 +181,9 @@ def _item_spans(tokens, dur, f0):
         if ipa in DIPH_SYMS:                     # 复韵母拉长一点，滑音才听得出来
             nf = int(round(nf * 1.8))
         phase = role if role in PHASES else "normal"
+        # 韻尾 ʔ（上聲）當「成阻不收尾」處理：避免被當可除阻音念成 ʔə 一樣
+        if ipa == "ʔ" and phase == "normal" and syms and syms[0] != "ʔ":
+            phase = "closure"
         voiced = False if (phase == "silence" or ipa == "sil") else is_voiced(ipa)
         spans.append({"start_frame": cur, "end_frame": cur + nf,
                       "ipa": "sil" if phase == "silence" else ipa,
@@ -331,6 +334,10 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male"):
             spans.append({"start_frame": cur, "end_frame": cur + nfg, "ipa": "sil",
                           "phase": "silence", "voiced": False, "pose_source": "model"})
             cur += nfg
+        if ipa == "ʔ" and phase == "normal":
+            _sym0 = (item_syms.get(item_idx) or [None])[0]
+            if _sym0 != "ʔ":                      # 韻尾 ʔ（不是零聲母加的頭 ʔ）→ 成阻不收尾
+                phase = "closure"
         voiced = is_voiced(ipa)
         spans.append({"start_frame": cur, "end_frame": cur + nf, "ipa": ipa, "phase": phase,
                       "voiced": bool(voiced), "pose_source": "model", "_item": item_idx, "_tone": tone})

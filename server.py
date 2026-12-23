@@ -40,7 +40,8 @@ import ipa_say  # noqa: E402
 
 TONE_CHARS = set("˥˦˧˨˩ˑː˘ˈˌ")
 CHAO_TONE = set("˥˦˧˨˩")
-TONE_SUFFIX = set("12345平上去入") | CHAO_TONE
+TONE_SUFFIX = set("12345平上去入⁰¹²³⁴⁵") | CHAO_TONE
+TONE_DIGIT_CHARS = set("12345平上去入⁰¹²³⁴⁵")
 
 ROUTES = {
     "/": "web/derive.html",
@@ -89,7 +90,7 @@ def tokenize(ipa: str):
     else:
         raw, cur = [], ""
         for ch in s:
-            if cur and (not ("\u0300" <= ch <= "\u036f" or ch in "ʰʲˠˤʷ̥̩̯̪̃̚" or ch in TONE_SUFFIX)):
+            if cur and (not ("\u0300" <= ch <= "\u036f" or ch in "ʰʲˠˤʷ̥̩̯̪̃̚\u02c0" or ch in TONE_SUFFIX)):
                 raw.append(cur); cur = ch
             else:
                 cur += ch
@@ -99,8 +100,8 @@ def tokenize(ipa: str):
     for t in raw:
         if not t:
             continue
-        if all(c in TONE_CHARS for c in t):
-            # 整个 token 都是调号（如单独的 "˦" / "˦˥"）：挂到上一个符号上
+        if all(c in TONE_CHARS for c in t) or all(c in TONE_DIGIT_CHARS for c in t):
+            # 整个 token 都是调号（如单独的 "˦" / "˦˥" / "42" / "平"）：挂到上一个符号上
             if out:
                 sym, old = out[-1]
                 out[-1] = (sym, (old or "") + t)
@@ -109,6 +110,11 @@ def tokenize(ipa: str):
         while t and t[-1] in TONE_SUFFIX:
             tail = t[-1] + tail
             t = t[:-1]
+        if t == "\u02c0" and out:
+            # 小喉塞 ˀ（上聲韻尾）不是獨立音素：附着到前一個符號上（如 ɯˀ）
+            sym, old = out[-1]
+            out[-1] = (sym + "\u02c0", old or (tail or None))
+            continue
         if t:
             out.append((t, tail or None))
     return out
