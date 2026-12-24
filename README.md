@@ -26,6 +26,8 @@
 - 零声母：元音开头自动前加喉塞 `ʔ`
 - 声调：五度调值（42/55/34/4 或 平上去入）→ F0 曲线
 - 时长 / 语速：`Text2Prosody-Lite` 的 `ipa_syllables` 接口（模型只认普通话四调，所以 F0 仍用我们的调值曲线）；接口 `speed_scale` 限制在 0.5–2.0，语速更慢时按比例补拉目标时长
+- 音色切换：界面「音色」下拉框列出可用 Vox2Spk 512 维声纹；引擎自带 `default-male`、`default-female`、`jingjing-lecture` 三款，另外自动扫描自定义声纹目录里的 `*.spk.json`（打包版：exe 旁 `data/speakers/`，源码模式：`voxfigura-local/speakers/`，也可用环境变量 `VOXFIGURA_SPEAKER_DIR` 指定）。换音色时「音高」滑条会自动对到该声纹的中位 F0（男 117 / 女 249，上限 240）
+- `GET /api/voices` 列出音色；`/synth`、`/synth_batch` 的 `voice` 参数即声纹 id（未知音色返回 400 并列出可用值）
 
 ## 依赖
 

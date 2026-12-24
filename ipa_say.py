@@ -15,7 +15,7 @@ ipa_say.py —— 用 VoxFigura 的「原厂」路径合成本地 IPA
   · 新增 say_batch：一次请求合成整段（时间线拼接 + 原厂 10s 分块并行）
 """
 from __future__ import annotations
-import sys, json
+import sys, json, threading
 from pathlib import Path
 import numpy as np
 
@@ -33,6 +33,57 @@ import keyframe_lite as kl                              # noqa: E402
 import m33_onnx_runtime as rt                           # noqa: E402
 from onnx_inference import load_speaker_profile_embedding  # noqa: E402
 from kf_ipa_synth.text2ipa import convert_text_to_timeline  # noqa: E402
+
+# 音色（512 维 Vox2Spk 声纹）查找目录：自定义目录（环境变量 VOXFIGURA_SPEAKER_DIR，多个用 ; 分隔）优先，
+# 找不到再回退到引擎自带的 model_bundle/speakers/。自定义目录由 server.py 指向 data/speakers（打包版）
+# 或 voxfigura-local/speakers（源码模式）。同名时自定义优先。
+SPK_BUILTIN = ENG / "model_bundle" / "speakers"
+SPK_DIRS = [Path(p) for p in os.environ.get("VOXFIGURA_SPEAKER_DIR", "").split(os.pathsep) if p]
+SPK_DIRS.append(SPK_BUILTIN)
+_SPK_CACHE = {}
+_SPK_LOCK = threading.Lock()
+
+
+def list_speaker_ids():
+    ids = []
+    for d in SPK_DIRS:
+        if d.is_dir():
+            for p in sorted(d.glob("*.spk.json"), key=lambda x: x.name):
+                sid = p.name[:-len(".spk.json")]
+                if sid not in ids:
+                    ids.append(sid)
+    return ids
+
+
+def _speaker_path(spk_name):
+    """音色名（或 .spk.json 路径）→ 声纹档案路径。"""
+    p = Path(str(spk_name))
+    if p.is_file():
+        return p
+    name = p.name
+    if name.endswith(".spk.json"):
+        name = name[:-len(".spk.json")]
+    for d in SPK_DIRS:
+        cand = d / f"{name}.spk.json"
+        if cand.is_file():
+            return cand
+    raise FileNotFoundError(f"找不到音色聲紋：{name}（可用：{', '.join(list_speaker_ids()) or '無'}）")
+
+
+def _load_speaker(spk_name):
+    """读声纹（按路径+修改时间缓存，批量分块合成时不用反复解析 JSON）。"""
+    path = _speaker_path(spk_name)
+    try:
+        key = (str(path), path.stat().st_mtime_ns)
+    except OSError:
+        key = (str(path), 0)
+    with _SPK_LOCK:
+        emb = _SPK_CACHE.get(key)
+    if emb is None:
+        emb = load_speaker_profile_embedding(path)
+        with _SPK_LOCK:
+            _SPK_CACHE[key] = emb
+    return emb
 
 LEVEL_FACTOR = {1: 0.70, 2: 0.85, 3: 1.00, 4: 1.15, 5: 1.30}
 CLASS_TONE = {"平": "42", "上": "55", "去": "34", "入": "4"}
@@ -291,7 +342,7 @@ def _render(spans, f0s, cur, spk_name):
     m_norm = rt.normalize_m33(m_phys)
     f0_50 = np.asarray(out["_m33_50hz_f0"], dtype=np.float32)
     v_50 = np.asarray(out["_m33_50hz_voiced"], dtype=np.float32)
-    spk = load_speaker_profile_embedding(ENG / "model_bundle" / "speakers" / f"{spk_name}.spk.json")
+    spk = _load_speaker(spk_name)
     wav = rt.synthesize_tract2vox_m33_24k_session(VOC_SESS, NSF, m_norm, f0_50, v_50, spk, seed=20261203)
     return np.asarray(wav, dtype=np.float32).reshape(-1)
 

@@ -1,4 +1,4 @@
-﻿__pycache__/
+__pycache__/
 *.pyc
 *.bak*
 *.bak-*/
@@ -14,4 +14,8 @@ desktop-error.log
 
 
 _saved_data/
+
+# 自己电脑上的声纹档案/试听样例（不上传）
+speakers/
+voice_demo/
 

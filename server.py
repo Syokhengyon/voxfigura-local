@@ -32,9 +32,13 @@ if FROZEN:
             import shutil
             _dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(_src, _dst)
+    SPEAKER_DIR = DATA_ROOT / "speakers"
 else:
     STATIC_ROOT = HERE.parent / "NewIPATTS-main"
     DATA_ROOT = STATIC_ROOT
+    SPEAKER_DIR = HERE / "speakers"
+# 自定义音色声纹目录（*.spk.json）放到哪儿；引擎自带音色仍从 model_bundle/speakers/ 读
+os.environ["VOXFIGURA_SPEAKER_DIR"] = str(SPEAKER_DIR)
 
 import ipa_say  # noqa: E402
 
@@ -178,6 +182,38 @@ def _list_dir(kind: str):
     return files
 
 
+_VOICE_ORDER = ("default-male", "default-female", "jingjing-lecture")
+
+
+def _list_voices():
+    """可用音色（Vox2Spk 512 维声纹）：自定义目录优先，其次引擎自带三款。"""
+    seen = {}
+    for d, builtin in ((SPEAKER_DIR, False), (ipa_say.SPK_BUILTIN, True)):
+        if not d.is_dir():
+            continue
+        for p in sorted(d.glob("*.spk.json"), key=lambda x: x.name):
+            vid = p.name[:-len(".spk.json")]
+            if vid in seen:
+                continue
+            meta, label = {}, vid
+            try:
+                meta = json.loads(p.read_text(encoding="utf-8"))
+                label = str(meta.get("label") or meta.get("name") or vid)
+            except Exception:
+                pass
+            item = {"id": vid, "label": label, "builtin": builtin}
+            f0 = meta.get("median_f0_hz")
+            if isinstance(f0, (int, float)) and not isinstance(f0, bool) and f0 > 0:
+                item["median_f0_hz"] = round(float(f0), 1)
+            seen[vid] = item
+
+    def _key(v):
+        i = _VOICE_ORDER.index(v["id"]) if v["id"] in _VOICE_ORDER else len(_VOICE_ORDER)
+        return (i, 0 if v["builtin"] else 1, v["label"])
+
+    return sorted(seen.values(), key=_key)
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -219,6 +255,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(_list_dir("texts"), ensure_ascii=False).encode("utf-8"))
         if path == "/api/derivers":
             return self._send(200, json.dumps(_list_dir("derivers"), ensure_ascii=False).encode("utf-8"))
+        if path == "/api/voices":
+            return self._send(200, json.dumps(_list_voices(), ensure_ascii=False).encode("utf-8"))
         # 旧测试页（voxfigura-local/web/index.html）放在 /test
         if path == "/test":
             p = HERE / "web" / "index.html"
@@ -294,7 +332,10 @@ class H(BaseHTTPRequestHandler):
             if path == "/api/save":
                 return self._handle_save(p)
             dur = float(p.get("dur", 0.16)); f0 = float(p.get("f0", 120.0))
-            voice = p.get("voice", "default-male")
+            voice = str(p.get("voice") or "default-male")
+            voices = {v["id"] for v in _list_voices()}
+            if voice not in voices:
+                raise ValueError(f"未知音色：{voice}（可用：{', '.join(sorted(voices)) or '無'}）")
             if path == "/synth":
                 tokens = tokenize(p.get("ipa", ""))
                 if not tokens:
