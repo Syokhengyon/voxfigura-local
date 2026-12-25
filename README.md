@@ -33,8 +33,8 @@
 
 ## 依赖
 
-1. **VoxFigura 仓库**（含 `engine/` 与模型）放在本目录同级 `../voxfigura`，或设环境变量 `VOXFIGURA_ROOT`
-2. 模型需要就位：`engine/model_bundle/models/<Slot>/<lowercase>.onnx`（从 VoxFigura 的 `assets/web-synthesis/` 改名拷入）与 `engine/model_bundle/speakers/*.spk.json`（VoxFigura 发布版里提取）
+1. **VoxFigura 仓库**（含 `engine/` 与模型）放在本目录同级 `../voxfigura`，或设环境变量 `VOXFIGURA_ROOT`；当前按 **VoxFigura v1.2.0（Core 2.3 M33，commit `f39b93b`）** 验证
+2. 模型需要就位：`engine/model_bundle/models/<Slot>/<lowercase>.onnx`（从 VoxFigura v1.2.0 的 `assets/web-synthesis/*.onnx` 改名拷入；6 个升级模型与 `engine/model_bundle/models/manifest.json` 的 sha256 核对一致）与 `engine/model_bundle/speakers/*.spk.json`（VoxFigura 发布版里提取）
 3. Python 包：`numpy`、`onnxruntime`、`soundfile`、`scipy`
 
 ## 启动
