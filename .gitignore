@@ -18,4 +18,6 @@ _saved_data/
 # 自己电脑上的声纹档案/试听样例（不上传）
 speakers/
 voice_demo/
+WebView2Data/
+_saved_webview2data/
 

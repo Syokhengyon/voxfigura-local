@@ -99,7 +99,9 @@ def main():
     if host:
         import subprocess
         try:
-            subprocess.run([str(host), URL, TITLE])
+            # WebView2 的用户数据（localStorage 等）放 exe 旁边 / 源码目录，不能放进 _internal（打包更新会被占用）
+            app_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else HERE
+            subprocess.run([str(host), URL, TITLE, str(app_root / "WebView2Data")])
         finally:
             if httpd:
                 httpd.shutdown()

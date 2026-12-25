@@ -9,14 +9,15 @@ using Microsoft.Web.WebView2.WinForms;
 
 class Program
 {
-    static string PickUdf()
+    static string PickUdf(string preferred)
     {
         string exeDir = Path.GetDirectoryName(Application.ExecutablePath);
-        string[] cands = new[] {
-            Path.Combine(exeDir, "WebView2Data"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxFiguraLocal", "WebView2"),
-            Path.Combine(Path.GetTempPath(), "VoxFiguraLocal", "WebView2"),
-        };
+        // 优先用调用方给的自定义目录（exe 旁边 / 源码目录的 WebView2Data，不能放进 _internal 里，
+        // 否则打包/更新时会被占用）。preferred 为空才退到 LOCALAPPDATA / TEMP。
+        var cands = new System.Collections.Generic.List<string>();
+        if (!string.IsNullOrEmpty(preferred)) cands.Add(preferred);
+        cands.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VoxFiguraLocal", "WebView2"));
+        cands.Add(Path.Combine(Path.GetTempPath(), "VoxFiguraLocal", "WebView2"));
         foreach (var c in cands)
         {
             try
@@ -37,6 +38,7 @@ class Program
     {
         string url = args.Length > 0 ? args[0] : "http://127.0.0.1:8766/";
         string title = args.Length > 1 ? args[1] : "VoxFigura Local";
+        string preferredUdf = args.Length > 2 ? args[2] : "";
 
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -52,7 +54,7 @@ class Program
         var web = new WebView2 { Dock = DockStyle.Fill };
         form.Controls.Add(web);
 
-        string udf = PickUdf();
+        string udf = PickUdf(preferredUdf);
 
         form.Load += async (s, e) =>
         {

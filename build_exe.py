@@ -110,15 +110,19 @@ def build():
         str(ROOT / "desktop.py"),
     ]
     print("run:", " ".join(cmd[:12]), "...")
-    rc = subprocess.call(cmd, cwd=str(ROOT))
-    if rc != 0:
-        raise SystemExit(f"PyInstaller 失败，exit={rc}")
-    if saved.is_dir():
-        if data_dir.exists():
-            shutil.rmtree(data_dir)
-        shutil.copytree(saved, data_dir)
-        shutil.rmtree(saved)
-        print("restored user data:", data_dir)
+    try:
+        rc = subprocess.call(cmd, cwd=str(ROOT))
+        if rc != 0:
+            raise SystemExit(f"PyInstaller 失败，exit={rc}")
+    finally:
+        # 不管成功失败都要把用户 data/ 放回去（失败时 dist 可能被删掉一半）
+        if saved.is_dir():
+            if data_dir.exists():
+                shutil.rmtree(data_dir)
+            data_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(saved, data_dir)
+            shutil.rmtree(saved)
+            print("restored user data:", data_dir)
     exe = ROOT / "dist" / "voxfigura-local" / "voxfigura-local.exe"
     print("done:", exe)
     if exe.exists():
