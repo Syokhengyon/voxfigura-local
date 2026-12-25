@@ -74,13 +74,20 @@ def stage():
 
 
 def build():
-    # PyInstaller --noconfirm 会整个重建 dist/voxfigura-local，把用户改过的 data/ 先存起来，建完再放回去
-    data_dir = ROOT / "dist" / "voxfigura-local" / "data"
+    # PyInstaller --noconfirm 会整个重建 dist/voxfigura-local，把用户改过的 data/ 与 WebView2Data/ 先存起来，建完再放回去
+    dist_dir = ROOT / "dist" / "voxfigura-local"
+    data_dir = dist_dir / "data"
+    udf_dir = dist_dir / "WebView2Data"
     saved = ROOT / "_saved_data"
+    saved_udf = ROOT / "_saved_webview2data"
     if data_dir.is_dir():
         if saved.exists():
             shutil.rmtree(saved)
         shutil.copytree(data_dir, saved)
+    if udf_dir.is_dir():
+        if saved_udf.exists():
+            shutil.rmtree(saved_udf)
+        shutil.copytree(udf_dir, saved_udf)
     eng = str(VOX / "engine")
     kf = str(VOX / "engine" / "model_bundle" / "packages" / "kf_ipa_synth")
     cmd = [
@@ -115,7 +122,7 @@ def build():
         if rc != 0:
             raise SystemExit(f"PyInstaller 失败，exit={rc}")
     finally:
-        # 不管成功失败都要把用户 data/ 放回去（失败时 dist 可能被删掉一半）
+        # 不管成功失败都要把用户 data/ 与 WebView2Data/ 放回去（失败时 dist 可能被删掉一半）
         if saved.is_dir():
             if data_dir.exists():
                 shutil.rmtree(data_dir)
@@ -123,10 +130,19 @@ def build():
             shutil.copytree(saved, data_dir)
             shutil.rmtree(saved)
             print("restored user data:", data_dir)
-    exe = ROOT / "dist" / "voxfigura-local" / "voxfigura-local.exe"
+        if saved_udf.is_dir():
+            if udf_dir.exists():
+                shutil.rmtree(udf_dir)
+            udf_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(saved_udf, udf_dir)
+            shutil.rmtree(saved_udf)
+            print("restored WebView2Data:", udf_dir)
+    exe = dist_dir / "voxfigura-local.exe"
     print("done:", exe)
     if exe.exists():
-        print("size MB:", round(sum(f.stat().st_size for f in (ROOT / "dist" / "voxfigura-local").rglob("*") if f.is_file()) / 1e6, 1))
+        size = sum(f.stat().st_size for f in dist_dir.rglob("*")
+                   if f.is_file() and udf_dir not in f.parents)
+        print("size MB:", round(size / 1e6, 1))
 
 
 if __name__ == "__main__":

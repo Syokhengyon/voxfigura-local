@@ -198,6 +198,8 @@ def tone_curve(tone, nf):
 
 def normalize_symbols(tokens):
     """(符号, 调值) 列表 → 原厂符号：替换 ɿ/ʅ，合并塞擦音与复韵母。"""
+    # 上声附标 ˀ：不交给引擎（会把整段变嘎裂声），改成音节末尾一个很短的 ʔ 收尾
+    has_up_mark = any("\u02c0" in str(s) for s, _ in tokens)
     # 韵尾改写：元音后面的 i/u 当滑音 → j/w（ai→aj、au→aw、ei→ej、eu→ew），
     # 之后统一按「元音 + 滑音」合成原厂复韵母（aɪ aʊ eɪ oʊ ɔɪ）
     base = [(_clean_phone(SYM_FIX.get(s, s)), t) for s, t in tokens]
@@ -245,11 +247,15 @@ def normalize_symbols(tokens):
     # 零声母：元音开头的字前面加喉塞音 ʔ（和 espeak 版的「前加喉塞」一样）
     if out and out[0][0] and out[0][0][0] in VOWELS:
         out.insert(0, ("\u0294", None))
+    # 上声 ˀ 的轻量表现：末尾加一个很短的喉塞收尾（renders as closure，时长另压到比入声 ʔ 更短）
+    if has_up_mark and (not out or out[-1][0] != "\u0294"):
+        out.append(("\u0294", None))
     return out
 
 
 def _item_spans(tokens, dur, f0):
     """单个 item → (spans(相对帧), f0 列表)。声调铺在整个音节的所有 normal 段上。"""
+    has_up_mark = any("\u02c0" in str(s) for s, _ in tokens)
     norm = normalize_symbols(tokens)
     syms = [s for s, _ in norm]
     tone = next((t for _, t in norm if t), None)
@@ -293,7 +299,8 @@ def _item_spans(tokens, dur, f0):
         n = s["end_frame"] - s["start_frame"]
         if s["ipa"] == "ʔ":
             if s["phase"] == "closure":
-                s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.20)))
+                # 上声的 ʔ 收尾只有入声 ʔ 的一半：10%（约 10–20ms，默认语速） vs 20%
+                s["end_frame"] = s["start_frame"] + max(2, int(round(n * (0.10 if has_up_mark else 0.20))))
             elif s["phase"] == "normal" and idx == first_phone_idx:
                 s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.40)))
             cur -= n - (s["end_frame"] - s["start_frame"])
@@ -427,6 +434,7 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
     flat = []      # (符号, item_idx, 调值)
     item_syms, item_tone, item_order = {}, {}, []
     item_start = {}  # item_idx → 它在 flat 里的起始下标（判断字首 ʔ 用）
+    up_items = set()  # 带 ˀ（上声附标）的 item：末尾 ʔ 收尾用更短时长
     gaps = {}      # 字符 item_idx → 它后面的停顿 ms（标点/换行/分段）
     last_char = None
     for idx, (tokens, gap) in enumerate(items):
@@ -435,6 +443,8 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
             if gap and gap >= 80 and last_char is not None:
                 gaps[last_char] = gaps.get(last_char, 0.0) + float(gap)
             continue
+        if any("\u02c0" in str(s) for s, _ in tokens):
+            up_items.add(idx)
         norm = normalize_symbols(tokens)
         tone = next((t for _, t in norm if t), None)
         item_syms[idx] = [s for s, _ in norm]
@@ -517,7 +527,9 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
                          and prev.get("_item") == s.get("_item"))
         if s["ipa"] == "ʔ":
             if s["phase"] == "closure":
-                s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.20)))
+                # 上声的 ʔ 收尾只有入声 ʔ 的一半：10% vs 20%（默认语速约 10–20ms vs 25–35ms）
+                fac = 0.10 if s.get("_item") in up_items else 0.20
+                s["end_frame"] = s["start_frame"] + max(2, int(round(n * fac)))
             elif s["phase"] == "normal" and not same_item:
                 s["end_frame"] = s["start_frame"] + max(2, int(round(n * 0.40)))
             continue
@@ -538,7 +550,13 @@ def say_batch(items, dur=0.16, f0=120.0, spk_name="default-male",
     trend_by_j, global_scale = {}, 1.0
     if _PB is not None and item_order:
         try:
-            syls = [{"text": "".join(item_syms[i]), "phones": _prosody_phones(item_syms[i]),
+            def _pb_phones(i):
+                ps = _prosody_phones(item_syms[i])
+                # 上声末尾的短 ʔ 只是轻收尾，不让韵律模型按一个完整音段给它算时长
+                if i in up_items and len(ps) > 1 and ps[-1] == "ʔ":
+                    ps = ps[:-1]
+                return ps
+            syls = [{"text": "".join(item_syms[i]), "phones": _pb_phones(i),
                      "tone": item_tone.get(i, ""), "lang_hint": "ipa",
                      "pause_ms": float(gaps.get(i, 0.0)), "phrase_end": i in gaps}
                     for i in item_order]
